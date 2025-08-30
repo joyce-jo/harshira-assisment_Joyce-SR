@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hashira Placements Assignment - Backend Only</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background: #000;
+            color: #00ff00;
+            padding: 20px;
+            margin: 0;
+        }
+        
+        .output {
+            white-space: pre-wrap;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        
+        .error { color: #ff0000; }
+        .success { color: #00ff00; }
+        .warning { color: #ffff00; }
+        .info { color: #00ffff; }
+        .highlight { color: #ff00ff; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div style="margin-bottom: 20px;">
+        <h3>Upload JSON Test Case:</h3>
+        <input type="file" id="jsonFileInput" accept=".json" style="margin-bottom: 10px;">
+        <button onclick="loadJSONFile()" style="padding: 10px 20px; background: #333; color: #00ff00; border: 1px solid #00ff00; cursor: pointer;">Load & Solve</button>
+    </div>
+    
+    <div class="output" id="output"></div>
+
+    <script>
+        
+        const output = document.getElementById('output');
+        
+        function log(message, type = 'info') {
+            const span = document.createElement('span');
+            span.className = type;
+            span.textContent = message;
+            output.appendChild(span);
+            output.appendChild(document.createTextNode('\n'));
+        }
+        
+        class BaseConverter {
+            static toDecimal(value, base) {
+                const digits = '0123456789abcdefghijklmnopqrstuvwxyz';
+                base = parseInt(base);
+                
+                // Handle fractional values with dots
+                if (value.includes('.')) {
+                    const parts = value.split('.');
+                    let result = 0;
+                    
+                    // Integer part
+                    if (parts[0] && parts[0] !== '') {
+                        for (let i = 0; i < parts[0].length; i++) {
+                            const digit = parts[0][i].toLowerCase();
+                            const digitValue = digits.indexOf(digit);
+                            if (digitValue === -1 || digitValue >= base) {
+                                throw new Error(`Invalid digit ${digit} for base ${base}`);
+                            }
+                            result = result * base + digitValue;
+                        }
+                    }
+                
+                    if (parts[1]) {
+                        let fractionalPart = 0;
+                        let power = 1;
+                        for (let i = 0; i < parts[1].length; i++) {
+                            const digit = parts[1][i].toLowerCase();
+                            if (digit === ' ') continue; // Skip spaces
+                            const digitValue = digits.indexOf(digit);
+                            if (digitValue === -1 || digitValue >= base) {
+                                throw new Error(`Invalid digit ${digit} for base ${base}`);
+                            }
+                            power /= base;
+                            fractionalPart += digitValue * power;
+                        }
+                        result += fractionalPart;
+                    }
+                    
+                    return result;
+                } else {
+                  
+                    let result = 0;
+                    value = value.toLowerCase();
+                    
+                    for (let i = 0; i < value.length; i++) {
+                        const digit = value[i];
+                        const digitValue = digits.indexOf(digit);
+                        if (digitValue === -1 || digitValue >= base) {
+                            throw new Error(`Invalid digit ${digit} for base ${base}`);
+                        }
+                        result = result * base + digitValue;
+                    }
+                    
+                    return result;
+                }
+            }
+        }
+        
+      
+
+        class LagrangeInterpolator {
+            static interpolate(points, x) {
+                let result = 0;
+                const n = points.length;
+                
+                for (let i = 0; i < n; i++) {
+                    let term = points[i].y;
+                    
+                    for (let j = 0; j < n; j++) {
+                        if (i !== j) {
+                            const xi = points[i].x;
+                            const xj = points[j].x;
+                            term *= (x - xj) / (xi - xj);
+                        }
+                    }
+                    
+                    result += term;
+                }
+                
+                return result;
+            }
+            
+            static findSecret(points) {
+                return this.interpolate(points, 0);
+            }
+        }
+        
+       
+        class HashiraAssignmentSolver {
+            static solve(jsonData) {
+                try {
+                    log("PARSING TEST CASE JSON...", "info");
+                    const data = JSON.parse(jsonData);
+                    
+                    const n = data.keys.n;
+                    const k = data.keys.k;
+                    
+                    log(`PARAMETERS: n=${n}, k=${k}`, "info");
+                    log(`POLYNOMIAL DEGREE: ${k-1}`, "info");
+                    log("", "info");
+                    
+                  
+                    log("PARSING ROOTS FROM JSON...", "warning");
+                    const roots = [];
+                    
+                    for (let i = 1; i <= n; i++) {
+                        if (data[i.toString()]) {
+                            const root = data[i.toString()];
+                            const base = parseInt(root.base);
+                            const value = root.value;
+                            
+                            try {
+                                const decimalValue = BaseConverter.toDecimal(value, base);
+                                roots.push({
+                                    x: i,
+                                    y: decimalValue,
+                                    originalBase: base,
+                                    originalValue: value
+                                });
+                                
+                                log(`Root ${i}: (${i}, ${value})_${base} = (${i}, ${decimalValue})`, "info");
+                            } catch (error) {
+                                log(`Error parsing root ${i}: ${error.message}`, "error");
+                            }
+                        }
+                    }
+                    
+                    log("", "info");
+                    log(`SUCCESSFULLY PARSED ${roots.length} ROOTS`, "success");
+                    
+                    if (roots.length < k) {
+                        log(`ERROR: Need at least ${k} roots, but only found ${roots.length}`, "error");
+                        return;
+                    }
+                    
+                    // Use first k roots for interpolation
+                    const selectedRoots = roots.slice(0, k);
+                    log(`USING FIRST ${k} ROOTS FOR INTERPOLATION:`, "warning");
+                    selectedRoots.forEach(root => {
+                        log(`(${root.x}, ${root.y})`, "info");
+                    });
+                    
+                    log("", "info");
+                    log("PERFORMING LAGRANGE INTERPOLATION...", "warning");
+                    
+              
+                    const secret = LagrangeInterpolator.findSecret(selectedRoots);
+                    
+                    log("", "info");
+                    log("SOLUTION FOUND!", "success");
+                    log("==================================================", "info");
+                    log(`SECRET (CONSTANT TERM): ${secret}`, "highlight");
+                    log("", "info");
+                    
+               
+                    if (roots.length > k) {
+                        log("VERIFYING WITH ADDITIONAL ROOTS...", "warning");
+                        let allValid = true;
+                        
+                        for (let i = k; i < roots.length; i++) {
+                            const testRoot = roots[i];
+                            const expectedY = LagrangeInterpolator.interpolate(selectedRoots, testRoot.x);
+                            const actualY = testRoot.y;
+                            const difference = Math.abs(expectedY - actualY);
+                            
+                            if (difference < 0.0001) {
+                                log(`Root ${testRoot.x}: Expected ${expectedY.toFixed(6)}, Got ${actualY} - VALID`, "success");
+                            } else {
+                                log(`Root ${testRoot.x}: Expected ${expectedY.toFixed(6)}, Got ${actualY} - INVALID`, "error");
+                                allValid = false;
+                            }
+                        }
+                        
+                        if (allValid) {
+                            log("", "info");
+                            log("ALL ROOTS VERIFIED SUCCESSFULLY!", "success");
+                        } else {
+                            log("", "info");
+                            log("SOME ROOTS DON'T MATCH - POSSIBLE DATA CORRUPTION", "warning");
+                        }
+                    }
+                    
+                    log("", "info");
+                    log("HASHIRA ASSIGNMENT COMPLETE!", "success");
+                    log(`FINAL ANSWER: ${Math.round(secret)}`, "highlight");
+                    
+                    return {
+                        secret: secret,
+                        roundedSecret: Math.round(secret),
+                        roots: roots,
+                        usedRoots: selectedRoots
+                    };
+                    
+                } catch (error) {
+                    log(`PROCESSING ERROR: ${error.message}`, "error");
+                    console.error("Full error:", error);
+                }
+            }
+        }
+        
+
+        const SAMPLE_TEST_CASE = `{
+    "keys": {
+        "n": 4,
+        "k": 3
+    },
+    "1": {
+        "base": "10",
+        "value": "4"
+    },
+    "2": {
+        "base": "2",
+        "value": "111"
+    },
+    "3": {
+        "base": "10",
+        "value": "12"
+    },
+    "6": {
+        "base": "4",
+        "value": "213"
+    }
+}`;
+
+        const SECOND_TEST_CASE = `{
+    "keys": {
+        "n": 10,
+        "k": 7
+    },
+    "1": {
+        "base": "6",
+        "value": "5511"
+    },
+    "2": {
+        "base": "15",
+        "value": "aed7015a346d635"
+    },
+    "3": {
+        "base": "15",
+        "value": "6aeeb69631c227c"
+    },
+    "4": {
+        "base": "16",
+        "value": "e1b5e05623d881f"
+    },
+    "5": {
+        "base": "8",
+        "value": "20673"
+    },
+    "6": {
+        "base": "3",
+        "value": "20220200"
+    },
+    "7": {
+        "base": "3",
+        "value": "201112121"
+    },
+    "8": {
+        "base": "6",
+        "value": "0002224253"
+    },
+    "9": {
+        "base": "12",
+        "value": "45153788322a1255483"
+    },
+    "10": {
+        "base": "7",
+        "value": "312514143"
+    }
+}`;
+        
+     
+        function loadJSONFile() {
+            const fileInput = document.getElementById('jsonFileInput');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                log("ERROR: Please select a JSON file first!", "error");
+                return;
+            }
+            
+            if (!file.name.endsWith('.json')) {
+                log("ERROR: Please select a valid JSON file!", "error");
+                return;
+            }
+            
+            log(`LOADING FILE: ${file.name}`, "warning");
+            log(`FILE SIZE: ${file.size} bytes`, "info");
+            log("", "info");
+            
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                try {
+                    const result = HashiraAssignmentSolver.solve(e.target.result);
+                    
+                    if (result) {
+                        log("", "info");
+                        log("FILE PROCESSED SUCCESSFULLY!", "success");
+                        log("READY FOR SUBMISSION!", "success");
+                    }
+                    
+                } catch (error) {
+                    log(`FILE PROCESSING ERROR: ${error.message}`, "error");
+                }
+            };
+            
+            reader.onerror = function() {
+                log("ERROR: Failed to read file!", "error");
+            };
+            
+            reader.readAsText(file);
+        }
+        
+  
+        function solveSampleTestCase() {
+            log("LOADING SAMPLE TEST CASE...", "warning");
+            log("", "info");
+            
+            const result = HashiraAssignmentSolver.solve(SAMPLE_TEST_CASE);
+            
+            if (result) {
+                log("", "info");
+                log("SAMPLE TEST CASE COMPLETED!", "success");
+            }
+            
+            return result;
+        }
+        
+        function solveSecondTestCase() {
+            log("LOADING SECOND TEST CASE...", "warning");
+            log("", "info");
+            
+            const result = HashiraAssignmentSolver.solve(SECOND_TEST_CASE);
+            
+            if (result) {
+                log("", "info");
+                log("SECOND TEST CASE COMPLETED!", "success");
+            }
+            
+            return result;
+        }
+        
+        function solveCustomTestCase(jsonString) {
+            log("LOADING CUSTOM TEST CASE...", "warning");
+            log("", "info");
+            
+            const result = HashiraAssignmentSolver.solve(jsonString);
+            
+            if (result) {
+                log("", "info");
+                log("CUSTOM TEST CASE COMPLETED!", "success");
+            }
+            
+            return result;
+        }
+        
+        
+        log("HASHIRA PLACEMENTS ASSIGNMENT SOLVER", "info");
+        log("====================================", "info");
+        log("", "info");
+        log("AVAILABLE OPTIONS:", "warning");
+        log("1. Upload JSON file using the button above", "info");
+        log("2. Use console functions:", "info");
+        log("   - solveSampleTestCase()", "info");
+        log("   - solveSecondTestCase()", "info");
+        log("   - solveCustomTestCase(jsonString)", "info");
+        log("", "info");
+        log("Upload your JSON test case file to get started!", "highlight");
+        
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'97723d8475fa7ec4',t:'MTc1NjUzNTQzNS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
